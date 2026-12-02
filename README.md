@@ -28,7 +28,10 @@ Tudo em **TypeScript**:
 5. **Tomada:** toda área conquistada é retirada de quem a possuía. Cercar a ilha de outro jogador
    toma ela inteira. **Invariante:** territórios nunca se sobrepõem.
 6. **Rastro aberto** no fim da corrida é perdido.
-7. **Filtros de GPS:** descarta precisão pior que 35 m, saltos acima de 45 km/h e micro-movimentos < 3 m.
+7. **Proteção de novato:** nos primeiros 7 dias, enquanto o jogador está abaixo do nível 3, a base dele
+   (o círculo da primeira corrida) não pode ser tomada. Quem fecha um laço em volta dela fica com o resto.
+   Ajuste com `NEWBIE_PROTECTION_DAYS` (0 desliga).
+8. **Filtros de GPS:** descarta precisão pior que 35 m, saltos acima de 45 km/h e micro-movimentos < 3 m.
    Após uma pausa, a distância percorrida parada não conta; um salto > 200 m quebra o rastro.
 
 O servidor é a autoridade: o app envia os pontos de GPS a cada 3 s e o backend roda a regra dentro de
@@ -97,8 +100,9 @@ missões e desafios, novo desafio, bairros (em Ranking) e ranking de um bairro.
 | GET | `/api/users/:id` | perfil, nível, totais e medalhas |
 | GET/POST/DELETE | `/api/friends` | aliados |
 | GET | `/api/missions` · POST `/api/missions/:id/claim` | missões diárias (3) e semanais (2) e resgate de XP |
+| GET | `/api/progress` · POST `/api/milestones/:id/claim` | sequência de dias, baús de 5/10/25 km na semana, bairro da semana e proteção de novato |
 | GET/POST | `/api/challenges` · POST `/:id/accept` · `/decline` · `/cancel` | desafios entre aliados (distância, área ou conquistas, 1 a 30 dias) |
-| GET | `/api/regions?bbox=…` · `/api/regions/:id/ranking?period=now\|week\|month` | bairros: quem domina e ranking do bairro ([como importar](docs/BAIRROS.md)) |
+| GET | `/api/regions?bbox=…` · `/api/regions/:id/ranking?period=now\|week\|month` | bairros: quem domina, lenda do bairro, bairro da semana e ranking do bairro ([como importar](docs/BAIRROS.md)) |
 | WS | `/ws?token=…` | `territories_changed`, `runner`, `runner_stopped`, `territory_lost`, `challenge` |
 
 ## Pontos de atenção e próximos passos

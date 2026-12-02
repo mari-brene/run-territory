@@ -3,6 +3,7 @@ import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import { z } from 'zod';
 import {
   CHALLENGE_DAYS,
+  LEGEND_WINDOW_DAYS,
   decideChallenge,
   findMission,
   levelFromXp,
@@ -15,6 +16,7 @@ import {
 import { config } from './config';
 import { withTx, type Db, type Tx } from './db';
 import type { Hub } from './realtime';
+import { hotRegions, legendSql } from './regionGame';
 import { HttpError } from './runService';
 
 type Q = Db | Tx;
@@ -243,16 +245,20 @@ export function registerGamification(app: FastifyInstance, db: Db, hub: Hub, aut
        ),
        leader AS (
          SELECT DISTINCT ON (region_id) region_id, user_id, a FROM s WHERE a >= 1 ORDER BY region_id, a DESC, user_id
-       )
+       ),
+       legend AS (${legendSql('SELECT id FROM r')})
        SELECT r.id, r.name, r.city, r.kind, r.area_m2,
+              lg.user_id AS legend_id, lu.username AS legend_username, lu.color AS legend_color, lg.runs AS legend_runs,
               ST_AsGeoJSON(ST_SimplifyPreserveTopology(r.geom, 0.00003), 6)::json AS geom,
               l.user_id AS leader_id, u.username AS leader_username, u.color AS leader_color, coalesce(l.a, 0) AS leader_area,
               coalesce((SELECT a FROM s WHERE s.region_id = r.id AND s.user_id = $1), 0) AS my_area,
               (SELECT count(*) FROM s WHERE s.region_id = r.id AND s.a >= 1)::int AS players
        FROM r LEFT JOIN leader l ON l.region_id = r.id LEFT JOIN users u ON u.id = l.user_id
+       LEFT JOIN legend lg ON lg.region_id = r.id LEFT JOIN users lu ON lu.id = lg.user_id
        ORDER BY r.city, r.name`,
       q.bbox ? [req.userId, ...q.bbox] : [req.userId],
     );
+    const hot = new Set((await hotRegions(db)).map((h) => h.id));
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -263,6 +269,8 @@ export function registerGamification(app: FastifyInstance, db: Db, hub: Hub, aut
       players: r.players,
       leader: r.leader_id ? { userId: r.leader_id, username: r.leader_username, color: r.leader_color, areaM2: r.leader_area, share: r.leader_area / r.area_m2 } : null,
       myAreaM2: r.my_area,
+      legend: r.legend_id ? { userId: r.legend_id, username: r.legend_username, color: r.legend_color, runs: r.legend_runs } : null,
+      hot: hot.has(r.id),
     }));
   });
 
@@ -287,8 +295,18 @@ export function registerGamification(app: FastifyInstance, db: Db, hub: Hub, aut
        ORDER BY v.v DESC, u.username LIMIT 100`,
       q.period === 'now' ? [id] : [id, config.timezone],
     );
+    // Lenda do bairro: quem mais correu lá nos últimos 90 dias (os 10 primeiros).
+    const { rows: legends } = await db.query(
+      `SELECT u.id, u.username, u.color, count(*)::int AS runs, max(rr.run_at) AS last_at
+       FROM run_regions rr JOIN users u ON u.id = rr.user_id
+       WHERE rr.region_id = $1 AND rr.run_at > now() - make_interval(days => $2)
+       GROUP BY u.id ORDER BY runs DESC, last_at DESC, u.id LIMIT 10`,
+      [id, LEGEND_WINDOW_DAYS],
+    );
+    const hot = (await hotRegions(db)).some((h) => h.id === id);
     return {
-      region: { id: reg[0].id, name: reg[0].name, city: reg[0].city, kind: reg[0].kind, areaM2: reg[0].area_m2 },
+      region: { id: reg[0].id, name: reg[0].name, city: reg[0].city, kind: reg[0].kind, areaM2: reg[0].area_m2, hot },
+      legend: legends.map((l, i) => ({ rank: i + 1, userId: l.id, username: l.username, color: l.color, runs: l.runs })),
       period: q.period,
       rows: rows.map((r, i) => ({
         rank: i + 1,

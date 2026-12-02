@@ -54,3 +54,9 @@ Geometrias com defeito são corrigidas automaticamente.
 - **Semana / mês:** a área conquistada dentro do bairro no período. "Esta semana" começa na segunda à
   meia-noite, no fuso `APP_TIMEZONE` (padrão: `America/Sao_Paulo`).
 - Um território pode contar para mais de um bairro, se estiver na divisa.
+- **Lenda do bairro:** quem mais correu dentro do bairro nos últimos 90 dias, contando corridas (uma
+  por corrida, não importa a distância, o ritmo ou a área). Empate: quem passou por lá por último. Ao
+  importar bairros novos, as corridas dos últimos 90 dias que passaram por eles já entram na conta.
+- **Bairro da semana:** toda segunda à meia-noite (no fuso `APP_TIMEZONE`) o servidor sorteia um bairro
+  em destaque em cada cidade. O que você corre e conquista dentro dele vale XP em dobro até domingo.
+  Com uma cidade de um bairro só, ele é sempre o da semana.

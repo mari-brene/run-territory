@@ -25,6 +25,8 @@ export const config = {
   timezone: env.APP_TIMEZONE ?? 'America/Sao_Paulo',
   /** Corredores aparecem "ao vivo" no mapa se mandaram ponto nos últimos N segundos. */
   liveWindowS: Number(env.LIVE_WINDOW_S ?? 120),
+  /** Dias em que a base de um jogador novo não pode ser tomada (até ele chegar ao nível 3). 0 desliga. */
+  newbieProtectionDays: Number(env.NEWBIE_PROTECTION_DAYS ?? 7),
 };
 
 /** Em produção, recusa subir com configuração perigosa em vez de falhar escondido. */
