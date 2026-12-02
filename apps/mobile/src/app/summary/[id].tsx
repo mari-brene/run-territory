@@ -4,14 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ConquestModal } from '../../components/ConquestModal';
 import { TerritoryMap, type TerritoryMapHandle } from '../../components/TerritoryMap';
-import { Button, Card, Dim, Stat } from '../../components/ui';
+import { Button, Card, Dim, Kicker, Stat } from '../../components/ui';
 import { api, type RunSummary } from '../../lib/api';
 import { formatArea, formatDate, formatDistance, formatDuration } from '../../lib/format';
 import { useSession } from '../../lib/session';
-import { sanitizeLook, unlockedItemNames } from '../../lib/look';
+import { isUnlocked, LOOK_OPTIONS, type LookOption, type Progress } from '../../lib/look';
 import { font, theme } from '../../lib/theme';
 
 const KIND: Record<string, string> = { base: 'Base inicial', capture: 'Área fechada', loop_capture: 'Laço fechado' };
+
+/** Padrões e emblemas de território liberados para este progresso (o que dá para personalizar). */
+const unlockedTerritoryItems = (p: Progress) =>
+  [...LOOK_OPTIONS.pattern, ...LOOK_OPTIONS.emblem]
+    .filter((o: LookOption<string>) => o.requires && isUnlocked(o.requires, p))
+    .map((o) => o.name);
 
 export default function Summary() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -30,10 +36,10 @@ export default function Summary() {
         .profile(user.id)
         .then((p) => {
           const medals = p.medals.filter((m) => m.earned).map((m) => m.id);
-          const before = new Set(unlockedItemNames({ level: levelBefore, medals }));
+          const before = new Set(unlockedTerritoryItems({ level: levelBefore, medals }));
           setCelebration({
             levelUp: p.level > levelBefore ? p.level : null,
-            unlocked: unlockedItemNames({ level: p.level, medals }).filter((n) => !before.has(n)),
+            unlocked: unlockedTerritoryItems({ level: p.level, medals }).filter((n) => !before.has(n)),
           });
         })
         .catch(() => setCelebration({ levelUp: null, unlocked: [] }));
@@ -58,7 +64,6 @@ export default function Summary() {
           myPath={s.path}
           highlight={[...s.conquests.map((c) => c.geom), ...s.steals.map((c) => c.geom)]}
           initialCenter={s.path[0]}
-          pitch={0}
         />
       </View>
       <View style={{ padding: 16, gap: 14 }}>
@@ -74,23 +79,31 @@ export default function Summary() {
           </View>
         </Card>
 
-        <Card style={{ borderColor: theme.xp, borderBottomWidth: 4 }}>
-          <Text style={st.h}>Conquistas</Text>
+        <Card>
+          <Kicker style={{ marginBottom: 12 }}>Conquistas</Kicker>
           <View style={st.row}>
             <Stat label="Área ganha" value={formatArea(s.areaGainedM2)} />
             <Stat label="Tomada de rivais" value={formatArea(s.areaStolenM2)} />
             <Stat label="XP" value={`+${s.xpEarned}`} />
           </View>
-          {s.conquests.length === 0 && <Dim style={{ marginTop: 12 }}>Nenhuma área fechada. Saia do território e volte para ele para conquistar!</Dim>}
+          {!!s.bonusXp && (
+            <View style={st.line}>
+              <Text style={st.item}>Bairro da semana (XP em dobro)</Text>
+              <Text style={[st.itemValue, { color: theme.run }]}>+{s.bonusXp.toLocaleString('pt-BR')} XP</Text>
+            </View>
+          )}
+          {s.conquests.length === 0 && <Dim style={{ marginTop: 12 }}>Nenhuma área fechada. Saia do seu território e volte para ele para conquistar.</Dim>}
           {s.conquests.map((c, i) => (
-            <Text key={i} style={st.item}>
-              ⬢ {KIND[c.kind] ?? c.kind}: {formatArea(c.areaM2)}
-            </Text>
+            <View key={i} style={st.line}>
+              <Text style={st.item}>{KIND[c.kind] ?? c.kind}</Text>
+              <Text style={st.itemValue}>{formatArea(c.areaM2)}</Text>
+            </View>
           ))}
           {s.steals.map((c, i) => (
-            <Text key={`s${i}`} style={[st.item, { color: theme.danger }]}>
-              ⚔ Tomou {formatArea(c.areaM2)} de {c.victim}
-            </Text>
+            <View key={`s${i}`} style={st.line}>
+              <Text style={st.item}>Tomado de {c.victim}</Text>
+              <Text style={st.itemValue}>{formatArea(c.areaM2)}</Text>
+            </View>
           ))}
         </Card>
         <Button title="Voltar ao mapa" variant="run" onPress={() => router.replace('/map')} />
@@ -98,7 +111,6 @@ export default function Summary() {
       {celebration && (
         <ConquestModal
           summary={s}
-          look={sanitizeLook(user?.look)}
           levelUp={celebration.levelUp}
           unlocked={celebration.unlocked}
           onClose={() => setCelebration(null)}
@@ -114,6 +126,7 @@ export default function Summary() {
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row' },
-  h: { color: theme.text, fontFamily: font.display, fontSize: 18, marginBottom: 12 },
-  item: { color: theme.text, marginTop: 8, fontFamily: font.bodyBold },
+  line: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderColor: theme.border, paddingTop: 8, marginTop: 8 },
+  item: { color: theme.text, fontFamily: font.bodyMedium, fontSize: 14, flexShrink: 1 },
+  itemValue: { color: theme.text, fontFamily: font.bodyBlack, fontSize: 14, fontVariant: ['tabular-nums'] },
 });

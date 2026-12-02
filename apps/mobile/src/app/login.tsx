@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { Button, Dim, Input, Screen } from '../components/ui';
 import { useSession } from '../lib/session';
-import { theme } from '../lib/theme';
+import { font, theme } from '../lib/theme';
 
 export default function Login() {
   const { signIn } = useSession();
@@ -35,7 +35,7 @@ export default function Login() {
         <View style={{ marginTop: 20, alignItems: 'center' }}>
           <Dim>
             Não tem conta?{' '}
-            <Text style={{ color: theme.accent, fontWeight: '700' }} onPress={() => router.replace('/register')}>
+            <Text style={{ color: theme.accent, fontFamily: font.bodyBold }} onPress={() => router.replace('/register')}>
               Cadastre-se
             </Text>
           </Dim>

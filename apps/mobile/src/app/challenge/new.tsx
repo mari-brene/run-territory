@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { Button, Card, PlayerBadge, Dim, Segmented } from '../../components/ui';
 import { api, type ChallengeMetric, type Friend } from '../../lib/api';
-import { font, lift, theme } from '../../lib/theme';
+import { font, theme } from '../../lib/theme';
 
 const DAYS = ['1', '3', '7', '14', '30'] as const;
 
@@ -68,8 +68,8 @@ export default function NewChallenge() {
 }
 
 const st = StyleSheet.create({
-  h: { color: theme.text, fontFamily: font.display, fontSize: 16 },
+  h: { color: theme.textDim, fontFamily: font.bodyBold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.8 },
   friend: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border },
-  on: { borderColor: theme.accent, backgroundColor: theme.surfaceAlt },
-  name: { color: theme.text, fontWeight: '700', flex: 1 },
+  on: { borderColor: theme.run, backgroundColor: theme.runSoft },
+  name: { color: theme.text, fontFamily: font.bodyBold, flex: 1 },
 });

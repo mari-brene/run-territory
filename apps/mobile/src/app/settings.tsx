@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { Button, Card, Dim, Input } from '../components/ui';
 import { api, normalizeUrl } from '../lib/api';
 import { useSession } from '../lib/session';
-import { theme } from '../lib/theme';
+import { font, theme } from '../lib/theme';
 
 export default function Settings() {
   const { user, settings, updateSettings, refreshUser, signOut } = useSession();
@@ -118,7 +118,7 @@ export default function Settings() {
 }
 
 const st = StyleSheet.create({
-  h: { color: theme.text, fontWeight: '800', fontSize: 16, marginBottom: 8 },
+  h: { color: theme.text, fontFamily: font.bodyBold, fontSize: 16, marginBottom: 8 },
   colors: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   color: { width: 40, height: 40, borderRadius: 12 },
   colorOn: { borderWidth: 4, borderColor: theme.text },

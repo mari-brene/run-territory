@@ -86,6 +86,8 @@ export interface Run {
   areaStolenM2: number;
   captures: number;
   xpEarned: number;
+  /** XP extra do bairro da semana (já somado em xpEarned) */
+  bonusXp?: number;
   trail?: [number, number][];
   pace?: string;
 }
@@ -155,6 +157,8 @@ export interface Profile {
   isFriend: boolean;
   totals: { areaM2: number; runs: number; distanceM: number; movingTimeS: number; captures: number; steals: number; losses: number; pace: string };
   medals: Medal[];
+  /** bairros onde este jogador é a lenda (quem mais correu lá nos últimos 90 dias) */
+  legendOf?: { regionId: number; name: string; city: string; runs: number }[];
 }
 export interface ConquestLog {
   id: number;
@@ -212,11 +216,30 @@ export interface Region {
   players: number;
   leader: { userId: string; username: string; color: string; areaM2: number; share: number } | null;
   myAreaM2: number;
+  /** quem mais correu no bairro nos últimos 90 dias */
+  legend?: { userId: string; username: string; color: string; runs: number } | null;
+  /** bairro da semana: XP em dobro */
+  hot?: boolean;
 }
 export interface RegionRanking {
-  region: { id: number; name: string; city: string; kind: string; areaM2: number };
+  region: { id: number; name: string; city: string; kind: string; areaM2: number; hot?: boolean };
+  legend?: { rank: number; userId: string; username: string; color: string; runs: number }[];
   period: 'now' | 'week' | 'month';
   rows: (RankingRow & { share: number })[];
+}
+
+export interface Milestone {
+  id: string;
+  km: number;
+  xp: number;
+  reached: boolean;
+  claimed: boolean;
+}
+export interface Progress {
+  streak: { days: number; ranToday: boolean; week: boolean[] };
+  milestones: { weekStart: string; endsAt: string; distanceM: number; items: Milestone[] };
+  hotRegions: { id: number; name: string; city: string; endsAt: string }[];
+  newbieProtection: { active: boolean; until?: string; untilLevel?: number };
 }
 
 // ---------- endpoints ----------
@@ -253,6 +276,8 @@ export const api = {
   missions: () => req<Mission[]>('GET', '/api/missions'),
   claimMission: (id: string) => req<{ xpEarned: number; level: number; missions: Mission[] }>('POST', `/api/missions/${id}/claim`),
 
+  progress: () => req<Progress>('GET', '/api/progress'),
+  claimMilestone: (id: string) => req<{ xpEarned: number; level: number; progress: Progress }>('POST', `/api/milestones/${id}/claim`),
   challenges: () => req<Challenge[]>('GET', '/api/challenges'),
   createChallenge: (opponentId: string, metric: ChallengeMetric, days: number) =>
     req<Challenge>('POST', '/api/challenges', { opponentId, metric, days }),

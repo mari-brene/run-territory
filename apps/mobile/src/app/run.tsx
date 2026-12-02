@@ -9,7 +9,6 @@ import { formatArea, formatDistance, formatDuration, formatPace, formatSpeed } f
 import { useMapData } from '../lib/mapData';
 import { useRun } from '../lib/run';
 import { useSession } from '../lib/session';
-import { sanitizeLook } from '../lib/look';
 import { font, lift, theme } from '../lib/theme';
 
 export default function RunScreen() {
@@ -60,8 +59,6 @@ export default function RunScreen() {
         territories={territories}
         live={live}
         myColor={user?.color}
-        myLook={sanitizeLook(user?.look)}
-        running={!paused}
         myTrail={r.trail}
         myPath={r.path}
         position={r.position}
@@ -73,9 +70,9 @@ export default function RunScreen() {
       />
 
       <SafeAreaView edges={['top']} style={st.top} pointerEvents="box-none">
-        <View style={[st.status, { backgroundColor: paused ? theme.xp : outside ? theme.run : theme.surface }]}>
-          <Text style={[st.statusText, outside && !paused && { color: '#FFFFFF' }]}>
-            {paused ? '⏸ PAUSADO' : outside ? '⚑ EXPANDINDO — volte ao seu território!' : '● NO SEU TERRITÓRIO'}
+        <View style={[st.status, { backgroundColor: paused ? theme.ink : outside ? theme.run : theme.surface }]}>
+          <Text style={[st.statusText, (outside || paused) && { color: '#FFFFFF' }]}>
+            {paused ? 'Pausado' : outside ? 'Expandindo · volte ao seu território para fechar a área' : 'No seu território'}
           </Text>
         </View>
         {r.toasts.map((t) => (
@@ -83,7 +80,7 @@ export default function RunScreen() {
             <Text style={st.toastText}>{t.text}</Text>
           </View>
         ))}
-        {settings.simulation && <Text style={st.sim}>SIMULAÇÃO: toque no mapa para correr até o ponto</Text>}
+        {settings.simulation && <Text style={st.sim}>SIMULAÇÃO · TOQUE NO MAPA PARA CORRER ATÉ O PONTO</Text>}
       </SafeAreaView>
 
       <View style={st.panel}>
@@ -97,7 +94,7 @@ export default function RunScreen() {
           <Stat label="Conquistado" value={formatArea(r.areaGainedM2)} />
           <Stat label="Conquistas" value={String(r.captures)} />
         </View>
-        {r.error && <Text style={{ color: theme.warning, textAlign: 'center', fontSize: 12 }}>{r.error} — tentando de novo…</Text>}
+        {r.error && <Text style={{ color: theme.warning, textAlign: 'center', fontSize: 12, fontFamily: font.body }}>{r.error}. Tentando de novo…</Text>}
         <View style={[st.row, { gap: 12, marginTop: 8 }]}>
           {paused ? (
             <Button title="Continuar" variant="run" onPress={() => r.resume().catch((e) => Alert.alert('Erro', e.message))} style={{ flex: 1 }} />
@@ -113,23 +110,24 @@ export default function RunScreen() {
 
 const st = StyleSheet.create({
   top: { position: 'absolute', top: 0, left: 0, right: 0, padding: 12, gap: 8 },
-  status: { borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center', ...lift(8) },
-  statusText: { color: theme.text, fontFamily: font.display, fontSize: 15 },
-  toast: { backgroundColor: theme.surface, borderRadius: 16, padding: 12, borderLeftWidth: 6, borderColor: theme.info, ...lift(6) },
+  status: { borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', ...lift(6) },
+  statusText: { color: theme.text, fontFamily: font.bodyBold, fontSize: 13, letterSpacing: 0.2 },
+  toast: { backgroundColor: theme.surface, borderRadius: 10, padding: 12, borderLeftWidth: 3, borderColor: theme.info, ...lift(6) },
   toastText: { color: theme.text, fontFamily: font.bodyBold },
-  sim: { color: theme.text, textAlign: 'center', fontFamily: font.bodyBlack, fontSize: 11, backgroundColor: theme.xp, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden', alignSelf: 'center' },
+  sim: { color: '#FFFFFF', textAlign: 'center', fontFamily: font.bodyBold, fontSize: 10, letterSpacing: 1, backgroundColor: theme.ink, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 4, overflow: 'hidden', alignSelf: 'center' },
   panel: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     backgroundColor: theme.surface,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderColor: theme.border,
     padding: 20,
     paddingBottom: 34,
     gap: 14,
-    ...lift(14),
   },
   row: { flexDirection: 'row' },
 });

@@ -1,45 +1,51 @@
-// Visual: jogo de mapa colorido e de dia. Laranja para correr, violeta para nível, dourado para XP.
+// Visual esportivo e sóbrio, para corredores adultos: tinta escura, um laranja de destaque, mapa neutro.
 export const theme = {
-  bg: '#F5F6FF',
+  bg: '#F3F4F6',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF0FA',
-  border: '#E3E6F5',
-  text: '#1D2547',
-  textDim: '#66708F',
-  /** ações principais e destaque de nível */
-  accent: '#6C4CF5',
-  accentSoft: '#EEE9FF',
+  surfaceAlt: '#ECEEF1',
+  border: '#E3E5E9',
+  text: '#14171C',
+  textDim: '#5F6672',
+  /** ações principais (botão escuro) */
+  accent: '#14171C',
+  accentSoft: '#ECEEF1',
   accentText: '#FFFFFF',
-  /** botão de correr e tudo que é "conquista" */
-  run: '#FF6A2B',
-  runDeep: '#E24E12',
-  xp: '#FFB81F',
-  xpDeep: '#F08A00',
-  xpSoft: '#FFF0CC',
-  ok: '#1FBF75',
-  danger: '#F03E5F',
-  warning: '#F5A100',
-  info: '#2F80FF',
-  shadow: '#1D2547',
-  radius: 22,
+  /** laranja: correr, XP, conquista, destaque */
+  run: '#FF5A1F',
+  runDeep: '#D9420D',
+  runSoft: '#FFF0EA',
+  xp: '#FF5A1F',
+  xpDeep: '#D9420D',
+  xpSoft: '#FFE2D6',
+  ok: '#13A05A',
+  okSoft: '#E3F4EA',
+  danger: '#D93636',
+  warning: '#B26A00',
+  info: '#2563EB',
+  /** cabeçalhos escuros (perfil, resumo de conquista) */
+  ink: '#14171C',
+  shadow: '#14171C',
+  radius: 14,
 };
 
 export const font = {
-  display: 'Fredoka_700Bold',
-  displayMedium: 'Fredoka_600SemiBold',
-  body: 'Nunito_600SemiBold',
-  bodyBold: 'Nunito_800ExtraBold',
-  bodyBlack: 'Nunito_900Black',
+  /** números grandes e títulos em caixa alta */
+  display: 'BarlowCondensed_700Bold',
+  displayMedium: 'BarlowCondensed_600SemiBold',
+  body: 'Inter_400Regular',
+  bodyMedium: 'Inter_500Medium',
+  bodyBold: 'Inter_600SemiBold',
+  bodyBlack: 'Inter_700Bold',
 };
 
-/** Sombra suave usada em cartões e botões flutuantes. */
+/** Sem sombras: o visual usa bordas finas. Mantido para elementos que flutuam sobre o mapa. */
 export const lift = (h = 6) => ({
   shadowColor: theme.shadow,
-  shadowOpacity: 0.14,
-  shadowRadius: h * 2,
-  shadowOffset: { width: 0, height: h / 2 },
-  elevation: Math.round(h / 1.5),
+  shadowOpacity: 0.08,
+  shadowRadius: h,
+  shadowOffset: { width: 0, height: 1 },
+  elevation: Math.max(1, Math.round(h / 3)),
 });
 
-// Estilo de mapa vetorial gratuito e colorido (OpenStreetMap via OpenFreeMap, sem chave de API).
-export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+// Mapa vetorial gratuito em tons neutros (OpenStreetMap via OpenFreeMap, sem chave de API).
+export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';

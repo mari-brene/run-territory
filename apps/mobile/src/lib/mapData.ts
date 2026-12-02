@@ -1,7 +1,7 @@
-// Dados do mapa: territórios visíveis + corredores ao vivo, atualizados por WebSocket.
+// Dados do mapa: territórios e bairros visíveis + corredores ao vivo, atualizados por WebSocket.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { api, type LiveRunner, type Territories } from './api';
+import { api, type LiveRunner, type Region, type Territories } from './api';
 import { useRealtime } from './realtime';
 import { useSession } from './session';
 
@@ -10,6 +10,7 @@ type Bbox = [number, number, number, number];
 export function useMapData(version = 0) {
   const { user } = useSession();
   const [territories, setTerritories] = useState<Territories | null>(null);
+  const [regions, setRegions] = useState<Region[]>([]);
   const [live, setLive] = useState<LiveRunner[]>([]);
   const bbox = useRef<Bbox | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -19,7 +20,9 @@ export function useMapData(version = 0) {
       const b = bbox.current;
       // busca com margem para não recarregar a cada pequeno movimento
       const padded: Bbox | undefined = b ? [b[0] - (b[2] - b[0]), b[1] - (b[3] - b[1]), b[2] + (b[2] - b[0]), b[3] + (b[3] - b[1])] : undefined;
-      setTerritories(await api.territories(padded));
+      const [t, r] = await Promise.all([api.territories(padded), api.regions(padded).catch(() => null)]);
+      setTerritories(t);
+      if (r) setRegions(r);
     } catch {
       /* mantém o último estado */
     }
@@ -58,5 +61,5 @@ export function useMapData(version = 0) {
     }
   });
 
-  return { territories, live, reload, setViewport };
+  return { territories, regions, live, reload, setViewport };
 }

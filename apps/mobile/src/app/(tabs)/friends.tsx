@@ -2,10 +2,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, PlayerBadge, Dim, Input, Screen } from '../../components/ui';
+import { Button, Dim, Input, Kicker, PlayerBadge, Screen } from '../../components/ui';
 import { api, type Friend } from '../../lib/api';
 import { formatArea } from '../../lib/format';
-import { font, lift, theme } from '../../lib/theme';
+import { font, theme } from '../../lib/theme';
 
 export default function Friends() {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -47,7 +47,7 @@ export default function Friends() {
       <FlatList
         data={friends}
         keyExtractor={(f) => f.id}
-        ListHeaderComponent={<Text style={st.h}>Seus aliados ({friends.length})</Text>}
+        ListHeaderComponent={<Kicker style={{ marginVertical: 10 }}>Seus aliados ({friends.length})</Kicker>}
         ListEmptyComponent={<Dim>Adicione amigos para ver os territórios deles destacados no mapa e disputar no ranking entre aliados.</Dim>}
         renderItem={({ item }) => (
           <Pressable style={st.row} onPress={() => router.push(`/player/${item.id}`)}>
@@ -60,7 +60,7 @@ export default function Friends() {
           </Pressable>
         )}
         ListFooterComponent={
-          friends.length ? <Button title="⚔️  Desafiar um aliado" variant="secondary" onPress={() => router.push('/challenge/new')} style={{ marginTop: 8 }} /> : undefined
+          friends.length ? <Button title="Desafiar um aliado" variant="secondary" onPress={() => router.push('/challenge/new')} style={{ marginTop: 8 }} /> : undefined
         }
       />
     </Screen>
@@ -68,7 +68,6 @@ export default function Friends() {
 }
 
 const st = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: theme.surface, borderRadius: 20, marginBottom: 8, ...lift(3) },
-  name: { color: theme.text, fontFamily: font.display, fontSize: 16 },
-  h: { color: theme.text, fontFamily: font.display, fontSize: 16, marginVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, marginBottom: 8 },
+  name: { color: theme.text, fontFamily: font.bodyBold, fontSize: 14 },
 });
