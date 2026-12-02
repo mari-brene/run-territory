@@ -1,9 +1,11 @@
 // Ciclo de vida das corridas: iniciar, receber pontos de GPS (processando conquistas no
 // servidor, que é a autoridade), pausar, retomar e finalizar.
 import { RunTracker, newRunState, runXp, type GpsPoint, type RunEvent, type RunState } from '@run-territory/engine';
+import { config } from './config';
 import { withTx, type Db, type Tx } from './db';
 import { PgWorld } from './pgWorld';
 import type { Hub } from './realtime';
+import { hotBonusXp, recordRunRegions } from './regionGame';
 
 export class HttpError extends Error {
   constructor(
@@ -34,7 +36,12 @@ export class RunService {
   constructor(
     private db: Db,
     private hub?: Hub,
+    private opts: { newbieProtectionDays?: number } = {},
   ) {}
+
+  private world(tx: Tx) {
+    return new PgWorld(tx, { newbieProtectionDays: this.opts.newbieProtectionDays ?? config.newbieProtectionDays });
+  }
 
   async start(userId: string) {
     const open = await this.db.query(`SELECT * FROM runs WHERE user_id = $1 AND status <> 'finished'`, [userId]);
@@ -59,7 +66,7 @@ export class RunService {
       if (run.status === 'finished') throw new HttpError(409, 'corrida já finalizada');
       if (run.status === 'paused') throw new HttpError(409, 'corrida pausada');
       const state = run.state as RunState;
-      const w = new PgWorld(tx);
+      const w = this.world(tx);
       world.current = w;
       const tracker = new RunTracker(w);
       const { rows: seqRows } = await tx.query('SELECT coalesce(max(seq), -1) AS s FROM run_points WHERE run_id = $1', [runId]);
@@ -167,7 +174,7 @@ export class RunService {
       const run = await this.lockRun(tx, userId, runId);
       if (run.status !== 'active') throw new HttpError(409, 'corrida não está ativa');
       const state = run.state as RunState;
-      new RunTracker(new PgWorld(tx)).pause(state);
+      new RunTracker(this.world(tx)).pause(state);
       const { rows } = await tx.query(`UPDATE runs SET status = 'paused', state = $2 WHERE id = $1 RETURNING *`, [runId, JSON.stringify(state)]);
       return toRun(rows[0]);
     });
@@ -187,12 +194,15 @@ export class RunService {
       const run = await this.lockRun(tx, userId, runId);
       if (run.status === 'finished') return { run: toRun(run), events: [] as RunEvent[] };
       const state = run.state as RunState;
-      const events = new RunTracker(new PgWorld(tx)).finish(state);
+      const events = new RunTracker(this.world(tx)).finish(state);
       const { rows: st } = await tx.query(`SELECT count(*)::int AS n FROM conquest_events WHERE run_id = $1 AND kind = 'steal'`, [runId]);
-      const xp = runXp(run.distance_m, run.area_gained_m2, st[0].n);
+      // Bairro da semana: o que foi feito lá vale XP em dobro. E a corrida passa a contar para a lenda do bairro.
+      const bonus = await hotBonusXp(tx, runId);
+      await recordRunRegions(tx, runId);
+      const xp = runXp(run.distance_m, run.area_gained_m2, st[0].n) + bonus;
       const { rows } = await tx.query(
-        `UPDATE runs SET status = 'finished', ended_at = now(), state = $2, xp_earned = $3 WHERE id = $1 RETURNING *`,
-        [runId, JSON.stringify(state), xp],
+        `UPDATE runs SET status = 'finished', ended_at = now(), state = $2, xp_earned = $3, bonus_xp = $4 WHERE id = $1 RETURNING *`,
+        [runId, JSON.stringify(state), xp, bonus],
       );
       await tx.query('UPDATE users SET xp = xp + $2 WHERE id = $1', [userId, xp]);
       return { run: toRun(rows[0]), events };
@@ -214,6 +224,7 @@ export function toRun(r: any) {
     areaStolenM2: r.area_stolen_m2 as number,
     captures: r.captures as number,
     xpEarned: r.xp_earned as number,
+    bonusXp: (r.bonus_xp ?? 0) as number,
     trail: ((r.state?.trail ?? []) as GpsPoint[]).map((p) => [p.lng, p.lat]),
   };
 }

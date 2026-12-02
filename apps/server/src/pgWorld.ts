@@ -4,17 +4,22 @@
 //
 // Escala: hoje o lock é global (simples e correto). Para muitos usuários, troque por locks por
 // célula de grade (ex.: geohash das células tocadas pelo bbox da conquista).
-import type { ClaimResult, LatLng, MultiPolygon, StolenPiece, World } from '@run-territory/engine';
+import { NEWBIE_PROTECTION, type ClaimResult, type LatLng, type MultiPolygon, type StolenPiece, type World } from '@run-territory/engine';
 import type { Tx } from './db';
 
 const CLAIM_LOCK = 7_263_001;
+/** Abaixo do nível 3 (curva de levelFromXp: nível 3 começa em 400 XP). */
+const NEWBIE_XP_LIMIT = 100 * (NEWBIE_PROTECTION.UNTIL_LEVEL - 1) ** 2;
 
 export class PgWorld implements World {
   private locked = false;
   /** user ids cujo território mudou nesta transação (para avisar clientes via WebSocket). */
   readonly changed = new Set<string>();
 
-  constructor(private tx: Tx) {}
+  constructor(
+    private tx: Tx,
+    private opts: { newbieProtectionDays?: number } = {},
+  ) {}
 
   private async lock() {
     if (this.locked) return;
@@ -61,9 +66,21 @@ export class PgWorld implements World {
        filled AS (
          SELECT rt_fill_new_holes(rt_clean(CASE WHEN own.g IS NULL THEN strip.g ELSE ST_Union(own.g, strip.g) END), own.g) AS g, own.g AS own
          FROM own, strip
+       ),
+       mine AS (SELECT CASE WHEN own IS NULL THEN g ELSE ST_Difference(g, own) END AS g FROM filled),
+       -- Proteção de novato: a base de quem entrou há poucos dias (e ainda está abaixo do nível 3) fica de fora.
+       protected AS (
+         SELECT ST_Union(ST_Intersection(t.geom, b.geom)) AS g
+         FROM users u
+         JOIN territories t ON t.user_id = u.id
+         JOIN conquest_events b ON b.user_id = u.id AND b.kind = 'base'
+         CROSS JOIN mine
+         WHERE $4::int > 0 AND u.id <> $1 AND u.created_at > now() - make_interval(days => $4::int) AND u.xp < $5
+           AND t.geom && mine.g AND b.geom && mine.g
        )
-       SELECT ST_AsGeoJSON(rt_clean(CASE WHEN own IS NULL THEN g ELSE ST_Difference(g, own) END)) AS region FROM filled`,
-      [userId, JSON.stringify(line), halfWidthM],
+       SELECT ST_AsGeoJSON(rt_clean(CASE WHEN protected.g IS NULL THEN mine.g ELSE ST_Difference(mine.g, protected.g) END)) AS region
+       FROM mine, protected`,
+      [userId, JSON.stringify(line), halfWidthM, this.opts.newbieProtectionDays ?? 0, NEWBIE_XP_LIMIT],
     );
     const region = rows[0]?.region;
     return region ? this.commit(userId, region, true) : null;

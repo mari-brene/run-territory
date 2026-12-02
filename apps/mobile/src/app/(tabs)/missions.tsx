@@ -1,23 +1,23 @@
-// Missões diárias/semanais e desafios entre amigos.
+// Sequência de dias, marcos da semana, bairro da semana, missões diárias/semanais e desafios entre amigos.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Celebration } from '../../components/Celebration';
-import { Button, Card, Dim, Pill, PlayerBadge } from '../../components/ui';
-import { api, type Challenge, type ChallengeMetric, type Mission } from '../../lib/api';
+import { Button, Card, Dim, Kicker, Pill, PlayerBadge, XpBar } from '../../components/ui';
+import { api, type Challenge, type ChallengeMetric, type Milestone, type Mission, type Progress } from '../../lib/api';
 import { formatArea, formatDistance } from '../../lib/format';
-import { sanitizeLook } from '../../lib/look';
 import { useSession } from '../../lib/session';
-import { font, lift, theme } from '../../lib/theme';
+import { font, theme } from '../../lib/theme';
 
-/** Ícone e cor do cartão de cada tipo de missão. */
-const MISSION_ICON: Record<Mission['metric'], [string, string]> = {
-  distance_m: ['👟', '#2F80FF'],
-  runs: ['🏃', theme.run],
-  captures: ['🚩', theme.accent],
-  steals: ['⚡', '#FF4F8B'],
-  area_m2: ['🧩', '#19C3B1'],
+/** Rótulo curto do tipo de missão (no quadrado à esquerda). */
+const MISSION_TAG: Record<Mission['metric'], string> = {
+  distance_m: 'KM',
+  runs: 'CORR',
+  captures: 'CONQ',
+  steals: 'TOMA',
+  area_m2: 'M²',
 };
+const WEEK_DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 const METRIC_LABEL: Record<ChallengeMetric, string> = { distance: 'Distância', area: 'Área conquistada', conquests: 'Conquistas' };
 
@@ -40,38 +40,69 @@ function timeLeft(iso: string | null) {
 
 function MissionRow({ m, onClaim }: { m: Mission; onClaim: (m: Mission) => void }) {
   const pct = Math.min(1, m.progress / m.goal);
-  const [glyph, color] = MISSION_ICON[m.metric] ?? ['🎯', theme.accent];
   return (
-    <View style={[st.mission, m.claimed && { opacity: 0.6 }]}>
-      <View style={[st.icon, { backgroundColor: color }]}>
-        <Text style={{ fontSize: 22 }}>{glyph}</Text>
+    <View style={[st.mission, m.claimed && { opacity: 0.55 }]}>
+      <View style={st.icon}>
+        <Text style={st.iconText}>{MISSION_TAG[m.metric] ?? '•'}</Text>
       </View>
-      <View style={{ flex: 1, gap: 5 }}>
-        <Text style={[st.title, m.claimed && { textDecorationLine: 'line-through' }]}>{m.title}</Text>
-        <View style={st.bar}>
-          <View style={[st.barFill, { width: `${pct * 100}%`, backgroundColor: m.completed ? theme.ok : theme.accent }]} />
-        </View>
-        <Dim style={{ fontSize: 12, fontFamily: font.bodyBold }}>
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text style={st.title}>{m.title}</Text>
+        <XpBar fraction={pct} height={4} color={m.completed ? theme.ok : theme.ink} />
+        <Dim style={st.meta}>
           {formatMissionValue(m, m.progress)} / {formatMissionValue(m, m.goal)}
         </Dim>
       </View>
       <View style={st.reward}>
         {m.claimed ? (
-          <Text style={st.done}>✓ Resgatado</Text>
+          <Text style={st.done}>Resgatado</Text>
         ) : m.completed ? (
-          <Pressable style={({ pressed }) => [st.claim, { transform: [{ scale: pressed ? 0.94 : 1 }] }]} onPress={() => onClaim(m)}>
+          <Pressable style={({ pressed }) => [st.claim, pressed && { opacity: 0.85 }]} onPress={() => onClaim(m)}>
             <Text style={st.claimText}>Resgatar</Text>
-            <Text style={st.claimXp}>+{m.xp} XP</Text>
           </Pressable>
-        ) : (
-          <>
-            <View style={st.coin}>
-              <Text style={st.coinText}>XP</Text>
-            </View>
-            <Text style={st.xp}>+{m.xp}</Text>
-          </>
-        )}
+        ) : null}
+        <Text style={st.xp}>
+          {m.xp} <Text style={st.xpUnit}>XP</Text>
+        </Text>
       </View>
+    </View>
+  );
+}
+
+function StreakCard({ p }: { p: Progress }) {
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  return (
+    <Card style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <Text style={st.big}>{p.streak.days}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={st.title}>{p.streak.days === 1 ? 'dia seguido' : 'dias seguidos'}</Text>
+          <Dim style={st.meta}>{p.streak.ranToday ? 'Hoje já conta.' : 'Corra 500 m hoje para manter a sequência.'}</Dim>
+        </View>
+      </View>
+      <View style={st.days}>
+        {WEEK_DAYS.map((d, i) => (
+          <View key={d} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+            <View style={[st.dayBar, p.streak.week[i] && { backgroundColor: theme.run }]} />
+            <Text style={[st.dayText, i === todayIdx && { color: theme.text }]}>{d}</Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+function MilestoneBox({ m, onClaim }: { m: Milestone; onClaim: (m: Milestone) => void }) {
+  return (
+    <View style={[st.mile, m.claimed && { opacity: 0.55 }]}>
+      <Text style={st.mileKm}>{m.km} km</Text>
+      <Text style={st.meta}>{m.xp} XP</Text>
+      {m.claimed ? (
+        <Text style={st.done}>Resgatado</Text>
+      ) : m.reached ? (
+        <Pressable style={({ pressed }) => [st.claim, { marginTop: 4 }, pressed && { opacity: 0.85 }]} onPress={() => onClaim(m)}>
+          <Text style={st.claimText}>Resgatar</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -86,7 +117,7 @@ function ChallengeCard({ c, onAction }: { c: Challenge; onAction: (c: Challenge,
         ? `Termina em ${timeLeft(c.endsAt)}`
         : c.status === 'finished'
           ? c.result === 'won'
-            ? 'Você venceu! 🏆'
+            ? 'Você venceu'
             : c.result === 'draw'
               ? 'Empate'
               : `${c.rival.username} venceu`
@@ -138,26 +169,39 @@ export default function Missions() {
   const [gain, setGain] = useState<string | null>(null);
   const float = useState(() => new Animated.Value(0))[0];
   const [missions, setMissions] = useState<Mission[]>([]);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
-    Promise.all([api.missions().then(setMissions), api.challenges().then(setChallenges)])
+    Promise.all([api.missions().then(setMissions), api.challenges().then(setChallenges), api.progress().then(setProgress)])
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
   useFocusEffect(load);
 
+  const rewarded = (xpEarned: number, level: number) => {
+    refreshUser().catch(() => {});
+    setGain(`+${xpEarned} XP${user && level > user.level ? ` · nível ${level}` : ''}`);
+    setCelebrate((n) => n + 1);
+    float.setValue(0);
+    Animated.timing(float, { toValue: 1, duration: 1400, useNativeDriver: true }).start(() => setGain(null));
+  };
   const claim = async (m: Mission) => {
     try {
       const r = await api.claimMission(m.id);
       setMissions(r.missions);
-      refreshUser().catch(() => {});
-      setGain(`+${r.xpEarned} XP${user && r.level > user.level ? ` · Nível ${r.level}!` : ''}`);
-      setCelebrate((n) => n + 1);
-      float.setValue(0);
-      Animated.timing(float, { toValue: 1, duration: 1600, useNativeDriver: true }).start(() => setGain(null));
+      rewarded(r.xpEarned, r.level);
+    } catch (e: any) {
+      Alert.alert('Erro', e.message);
+    }
+  };
+  const claimMilestone = async (m: Milestone) => {
+    try {
+      const r = await api.claimMilestone(m.id);
+      setProgress(r.progress);
+      rewarded(r.xpEarned, r.level);
     } catch (e: any) {
       Alert.alert('Erro', e.message);
     }
@@ -179,16 +223,47 @@ export default function Missions() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.accent} />}>
-        <Dim style={{ fontFamily: font.bodyBold }}>Complete, resgate a recompensa e suba de nível.</Dim>
+        <Dim>Complete, resgate a recompensa e suba de nível.</Dim>
+        {progress && (
+          <>
+            <StreakCard p={progress} />
+            <View style={st.head}>
+              <Kicker>Marcos da semana</Kicker>
+              <Dim style={st.small}>{formatDistance(progress.milestones.distanceM)} corridos</Dim>
+            </View>
+            <View style={st.miles}>
+              {progress.milestones.items.map((m) => (
+                <MilestoneBox key={m.id} m={m} onClaim={claimMilestone} />
+              ))}
+            </View>
+            {progress.hotRegions.map((h) => (
+              <Card key={h.id} style={st.hot}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <Text style={[st.title, { flex: 1 }]}>Bairro da semana: {h.name}</Text>
+                  <Pill text={`termina em ${timeLeft(h.endsAt)}`} tone="warn" />
+                </View>
+                <Dim style={[st.meta, { marginTop: 4 }]}>Tudo o que você corre e conquista lá vale XP em dobro até domingo.</Dim>
+              </Card>
+            ))}
+            {progress.newbieProtection.active && (
+              <Card>
+                <Text style={st.title}>Sua base está protegida</Text>
+                <Dim style={[st.meta, { marginTop: 4 }]}>
+                  Ninguém toma sua base até {progress.newbieProtection.until ? new Date(progress.newbieProtection.until).toLocaleDateString('pt-BR') : 'o fim da primeira semana'} ou até você chegar ao nível {progress.newbieProtection.untilLevel ?? 3}.
+                </Dim>
+              </Card>
+            )}
+          </>
+        )}
         <View style={st.head}>
-          <Text style={st.h}>Hoje</Text>
+          <Kicker>Hoje</Kicker>
           {daily[0] && <Dim style={st.small}>renovam em {timeLeft(daily[0].endsAt)}</Dim>}
         </View>
         {daily.map((m) => (
           <MissionRow key={m.id} m={m} onClaim={claim} />
         ))}
         <View style={st.head}>
-          <Text style={st.h}>Semana</Text>
+          <Kicker>Semana</Kicker>
           {weekly[0] && <Dim style={st.small}>renovam em {timeLeft(weekly[0].endsAt)}</Dim>}
         </View>
         {weekly.map((m) => (
@@ -196,21 +271,21 @@ export default function Missions() {
         ))}
 
         <View style={[st.head, { marginTop: 6 }]}>
-          <Text style={st.h}>Desafios</Text>
+          <Kicker>Desafios</Kicker>
           <Text style={st.link} onPress={() => router.push('/challenge/new')}>
-            + Novo desafio
+            Novo desafio
           </Text>
         </View>
-        {open.length === 0 && <Dim>Nenhum desafio aberto. Desafie um aliado para ver quem corre mais!</Dim>}
+        {open.length === 0 && <Dim>Nenhum desafio aberto. Desafie um aliado para ver quem corre mais.</Dim>}
         {open.map((c) => (
           <ChallengeCard key={c.id} c={c} onAction={act} />
         ))}
-        {past.length > 0 && <Text style={[st.h, { marginTop: 6 }]}>Encerrados</Text>}
+        {past.length > 0 && <Kicker style={{ marginTop: 6 }}>Encerrados</Kicker>}
         {past.map((c) => (
           <ChallengeCard key={c.id} c={c} onAction={act} />
         ))}
       </ScrollView>
-      <Celebration effect={sanitizeLook(user?.look).effect} play={celebrate} />
+      <Celebration play={celebrate} />
       {gain && (
         <Animated.Text
           pointerEvents="none"
@@ -218,7 +293,7 @@ export default function Missions() {
             st.float,
             {
               opacity: float.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 1, 0] }),
-              transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [20, -60] }) }, { scale: float.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.7, 1.15, 1] }) }],
+              transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [10, -40] }) }],
             },
           ]}
         >
@@ -230,26 +305,31 @@ export default function Missions() {
 }
 
 const st = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 },
-  h: { color: theme.text, fontFamily: font.display, fontSize: 20 },
-  small: { fontSize: 12, fontFamily: font.bodyBold },
-  link: { color: theme.accent, fontFamily: font.display, fontSize: 15 },
-  mission: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: theme.surface, borderRadius: theme.radius, borderBottomWidth: 3, borderColor: theme.border, ...lift(5) },
-  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: '#00000022' },
-  title: { color: theme.text, fontFamily: font.bodyBold, fontSize: 15 },
-  bar: { height: 12, borderRadius: 6, backgroundColor: theme.surfaceAlt, overflow: 'hidden' },
-  barFill: { height: 12, borderRadius: 6 },
-  reward: { width: 84, alignItems: 'center', gap: 2 },
-  coin: { width: 38, height: 38, borderRadius: 19, backgroundColor: theme.xp, borderBottomWidth: 3, borderColor: theme.xpDeep, alignItems: 'center', justifyContent: 'center' },
-  coinText: { fontFamily: font.display, fontSize: 11, color: '#7A4300' },
-  xp: { fontFamily: font.display, fontSize: 14, color: theme.xpDeep },
-  claim: { width: 84, backgroundColor: theme.ok, borderRadius: 14, paddingVertical: 7, alignItems: 'center', borderBottomWidth: 3, borderColor: '#13A361', ...lift(4) },
-  claimText: { color: '#FFFFFF', fontFamily: font.display, fontSize: 14 },
-  claimXp: { color: '#FFFFFF', fontFamily: font.bodyBlack, fontSize: 11 },
-  done: { color: theme.ok, fontFamily: font.display, fontSize: 13 },
+  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 8 },
+  small: { fontSize: 12, fontFamily: font.bodyMedium, fontVariant: ['tabular-nums'] },
+  link: { color: theme.run, fontFamily: font.bodyBold, fontSize: 14 },
+  mission: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: theme.surface, borderRadius: theme.radius, borderWidth: 1, borderColor: theme.border },
+  icon: { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  iconText: { fontFamily: font.display, fontSize: 12, color: theme.text, letterSpacing: 0.3 },
+  title: { color: theme.text, fontFamily: font.bodyBold, fontSize: 14 },
+  meta: { fontSize: 12, fontFamily: font.bodyMedium, color: theme.textDim, fontVariant: ['tabular-nums'] },
+  reward: { width: 76, alignItems: 'flex-end', gap: 4 },
+  xp: { fontFamily: font.display, fontSize: 20, color: theme.text, fontVariant: ['tabular-nums'] },
+  xpUnit: { fontFamily: font.bodyBold, fontSize: 12, color: theme.textDim },
+  claim: { alignSelf: 'stretch', backgroundColor: theme.ok, borderRadius: 8, paddingVertical: 7, alignItems: 'center' },
+  claimText: { color: '#FFFFFF', fontFamily: font.bodyBold, fontSize: 12 },
+  done: { color: theme.ok, fontFamily: font.bodyBold, fontSize: 12 },
+  big: { fontFamily: font.display, fontSize: 44, lineHeight: 46, color: theme.text, fontVariant: ['tabular-nums'] },
+  days: { flexDirection: 'row', gap: 4 },
+  dayBar: { alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: theme.surfaceAlt },
+  dayText: { fontSize: 10, fontFamily: font.bodyBold, color: theme.textDim, textTransform: 'uppercase' },
+  miles: { flexDirection: 'row', gap: 8 },
+  mile: { flex: 1, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 10, gap: 2 },
+  mileKm: { fontFamily: font.display, fontSize: 24, color: theme.text },
+  hot: { borderLeftWidth: 3, borderLeftColor: theme.run },
   score: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
-  scoreValue: { color: theme.text, fontFamily: font.display, fontSize: 24, fontVariant: ['tabular-nums'] },
-  vs: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.text, alignItems: 'center', justifyContent: 'center' },
-  vsText: { color: '#FFFFFF', fontFamily: font.display, fontSize: 18 },
-  float: { position: 'absolute', alignSelf: 'center', top: '40%', fontFamily: font.display, fontSize: 30, color: theme.xpDeep, textShadowColor: '#FFFFFF', textShadowRadius: 6 },
+  scoreValue: { color: theme.text, fontFamily: font.display, fontSize: 28, fontVariant: ['tabular-nums'] },
+  vs: { paddingHorizontal: 4 },
+  vsText: { color: theme.textDim, fontFamily: font.bodyBold, fontSize: 13 },
+  float: { position: 'absolute', alignSelf: 'center', top: '40%', fontFamily: font.display, fontSize: 30, color: theme.run, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
 });

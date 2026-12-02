@@ -5,7 +5,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'rea
 import { Dim, Screen, Segmented } from '../../components/ui';
 import { api, type ConquestLog, type Run } from '../../lib/api';
 import { formatArea, formatDate, formatDistance, formatDuration } from '../../lib/format';
-import { theme } from '../../lib/theme';
+import { font, theme } from '../../lib/theme';
 
 export default function History() {
   const [tab, setTab] = useState<'runs' | 'events'>('runs');
@@ -40,9 +40,9 @@ export default function History() {
                 <Text style={st.mid}>{formatDuration(item.movingTimeS)}</Text>
                 <Text style={st.mid}>{item.pace}/km</Text>
               </View>
-              <Text style={{ color: item.areaGainedM2 > 0 ? theme.accent : theme.textDim, fontWeight: '700' }}>
-                ⬢ +{formatArea(item.areaGainedM2)}
-                {item.areaStolenM2 > 0 ? `  ⚔ ${formatArea(item.areaStolenM2)} de rivais` : ''}  · +{item.xpEarned} XP
+              <Text style={{ color: item.areaGainedM2 > 0 ? theme.accent : theme.textDim, fontFamily: font.bodyBold }}>
+                +{formatArea(item.areaGainedM2)}
+                {item.areaStolenM2 > 0 ? ` · ${formatArea(item.areaStolenM2)} de rivais` : ''}  · +{item.xpEarned} XP
               </Text>
             </Pressable>
           )}
@@ -64,7 +64,7 @@ export default function History() {
                   : `Área conquistada: ${formatArea(item.areaM2)}`;
             return (
               <View style={[st.card, { borderLeftWidth: 4, borderLeftColor: loss ? theme.danger : item.kind === 'steal' ? theme.warning : theme.accent }]}>
-                <Text style={{ color: theme.text, fontWeight: '700' }}>{text}</Text>
+                <Text style={{ color: theme.text, fontFamily: font.bodyBold }}>{text}</Text>
                 <Dim style={{ fontSize: 12 }}>{formatDate(item.createdAt)}</Dim>
               </View>
             );
@@ -78,6 +78,6 @@ export default function History() {
 const st = StyleSheet.create({
   card: { backgroundColor: theme.surface, borderRadius: 14, padding: 14, marginBottom: 8, gap: 6, borderWidth: 1, borderColor: theme.border },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 14 },
-  big: { color: theme.text, fontSize: 22, fontWeight: '900' },
-  mid: { color: theme.textDim, fontWeight: '700' },
+  big: { color: theme.text, fontSize: 26, fontFamily: font.display },
+  mid: { color: theme.textDim, fontFamily: font.bodyBold },
 });

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config';
 import { createPool, withTx, type Db } from './db';
 import { migrate } from './migrate';
+import { backfillRunRegions } from './regionGame';
 
 export interface RegionInput {
   name: string;
@@ -33,6 +34,8 @@ export async function upsertRegions(db: Db, regions: RegionInput[]) {
       );
       saved += rowCount ?? 0;
     }
+    // A lenda do bairro já conta as corridas dos últimos 90 dias que passaram pelos bairros novos.
+    await backfillRunRegions(tx);
   });
   return saved;
 }

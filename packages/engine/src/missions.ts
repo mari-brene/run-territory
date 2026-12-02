@@ -38,7 +38,7 @@ export const MISSION_CATALOG: MissionDef[] = [
 export const MISSIONS_PER_PERIOD: Record<MissionPeriod, number> = { day: 3, week: 2 };
 
 /** Hash FNV-1a de 32 bits: rápido, estável entre plataformas. */
-function hash(s: string) {
+export function stableHash(s: string) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -55,7 +55,7 @@ function hash(s: string) {
 export function pickMissions(userId: string, period: MissionPeriod, periodKey: string, catalog = MISSION_CATALOG): MissionDef[] {
   const pool = catalog.filter((m) => m.period === period);
   return pool
-    .map((m) => ({ m, k: hash(`${userId}|${periodKey}|${m.id}`) }))
+    .map((m) => ({ m, k: stableHash(`${userId}|${periodKey}|${m.id}`) }))
     .sort((a, b) => a.k - b.k || a.m.id.localeCompare(b.m.id))
     .slice(0, MISSIONS_PER_PERIOD[period])
     .map((x) => x.m)

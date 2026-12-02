@@ -1,8 +1,9 @@
-import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
-import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
-import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
-import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
-import { Nunito_900Black } from '@expo-google-fonts/nunito/900Black';
+import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold';
+import { BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed/700Bold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -13,7 +14,7 @@ import { font, theme } from '../lib/theme';
 
 export default function RootLayout() {
   // Se as fontes falharem, o app segue com a fonte do sistema.
-  const [loaded, error] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black });
+  const [loaded, error] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   if (!loaded && !error) return null;
   return (
     <SafeAreaProvider>
@@ -24,7 +25,7 @@ export default function RootLayout() {
             screenOptions={{
               headerStyle: { backgroundColor: theme.bg },
               headerTintColor: theme.text,
-              headerTitleStyle: { fontFamily: font.display, fontSize: 20 },
+              headerTitleStyle: { fontFamily: font.bodyBold, fontSize: 17 },
               headerShadowVisible: false,
               contentStyle: { backgroundColor: theme.bg },
             }}

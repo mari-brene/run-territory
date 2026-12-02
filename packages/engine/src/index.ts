@@ -8,3 +8,4 @@ export * from './simulate';
 export * from './missions';
 export * from './challenges';
 export * from './look';
+export * from './progress';

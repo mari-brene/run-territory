@@ -15,6 +15,8 @@ import { Hub } from './realtime';
 import { HttpError, RunService, toRun } from './runService';
 import { config } from './config';
 import { periodStartSql, registerGamification } from './gamification';
+import { registerProgress } from './progress';
+import { legendSql } from './regionGame';
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const maplibreDir = path.dirname(createRequire(import.meta.url).resolve('maplibre-gl/dist/maplibre-gl.js'));
@@ -40,7 +42,7 @@ const Bbox = z
 /** Esconde o token do WebSocket (?token=...) dos logs. */
 const redactUrl = (url: string) => url.replace(/([?&]token=)[^&]*/g, '$1***');
 
-export function buildApp(db: Db, opts: { logger?: boolean; rateLimit?: boolean } = {}) {
+export function buildApp(db: Db, opts: { logger?: boolean; rateLimit?: boolean; newbieProtectionDays?: number } = {}) {
   const app = Fastify({
     logger: opts.logger
       ? {
@@ -53,7 +55,7 @@ export function buildApp(db: Db, opts: { logger?: boolean; rateLimit?: boolean }
     bodyLimit: 512 * 1024,
   });
   const hub = new Hub();
-  const runs = new RunService(db, hub);
+  const runs = new RunService(db, hub, { newbieProtectionDays: opts.newbieProtectionDays });
   const auth = requireAuth(db);
 
   app.register(cors, { origin: config.corsOrigins.length ? config.corsOrigins : true });
@@ -332,6 +334,13 @@ export function buildApp(db: Db, opts: { logger?: boolean; rateLimit?: boolean }
       );
       const u = rows[0];
       if (!u) return reply.code(404).send({ error: 'jogador não encontrado' });
+      // Títulos: bairros onde este jogador é a lenda (quem mais correu lá nos últimos 90 dias).
+      const { rows: legendOf } = await db.query(
+        `WITH lg AS (${legendSql('SELECT region_id FROM run_regions WHERE user_id = $1')})
+         SELECT g.id, g.name, g.city, lg.runs FROM lg JOIN regions g ON g.id = lg.region_id
+         WHERE lg.user_id = $1 ORDER BY lg.runs DESC, g.name`,
+        [id],
+      );
       return {
         id: u.id,
         username: u.username,
@@ -352,6 +361,7 @@ export function buildApp(db: Db, opts: { logger?: boolean; rateLimit?: boolean }
           pace: formatPace(u.distance_m, u.moving_time_s),
         },
         medals: medalsOf(u),
+        legendOf: legendOf.map((r) => ({ regionId: r.id, name: r.name, city: r.city, runs: r.runs })),
       };
     });
 
@@ -390,6 +400,7 @@ export function buildApp(db: Db, opts: { logger?: boolean; rateLimit?: boolean }
     });
 
     registerGamification(app, db, hub, auth);
+    registerProgress(app, db, auth, { newbieProtectionDays: opts.newbieProtectionDays });
 
     // ---------- tempo real ----------
     app.register(async (instance) => {
